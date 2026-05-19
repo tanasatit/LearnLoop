@@ -96,19 +96,21 @@ export function DependencyGraph({ files, edges: depEdges, selectedFile, onSelect
   }
 
   return (
-    <ReactFlow
-      nodes={nodes}
-      edges={edges}
-      onNodesChange={onNodesChange}
-      onEdgesChange={onEdgesChange}
-      onConnect={onConnect}
-      onNodeClick={onNodeClick}
-      fitView
-      attributionPosition="bottom-right"
-    >
-      <Background color="#f1f5f9" gap={16} />
-      <Controls />
-      <MiniMap nodeStrokeWidth={3} zoomable pannable />
-    </ReactFlow>
+    <div style={{ width: '100%', height: '100%', position: 'relative' }}>
+      <ReactFlow
+        nodes={nodes}
+        edges={edges}
+        onNodesChange={onNodesChange}
+        onEdgesChange={onEdgesChange}
+        onConnect={onConnect}
+        onNodeClick={onNodeClick}
+        fitView
+        attributionPosition="bottom-right"
+      >
+        <Background color="#f1f5f9" gap={16} />
+        <Controls />
+        <MiniMap nodeStrokeWidth={3} zoomable pannable />
+      </ReactFlow>
+    </div>
   )
 }

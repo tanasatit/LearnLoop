@@ -1,31 +1,31 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, startTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import dynamic from 'next/dynamic'
 import { ArchitectureCard } from '@/components/ArchitectureCard'
 import { FileTree } from '@/components/FileTree'
-import { DependencyGraph } from '@/components/DependencyGraph'
 import type { AnalysisSession } from '@/types'
 
-function loadSession(): AnalysisSession | null {
-  if (typeof window === 'undefined') return null
-  const raw = sessionStorage.getItem('learnloop_session')
-  if (!raw) return null
-  try { return JSON.parse(raw) as AnalysisSession } catch { return null }
-}
+const DependencyGraph = dynamic(
+  () => import('@/components/DependencyGraph').then((m) => ({ default: m.DependencyGraph })),
+  { ssr: false }
+)
 
 type MainTab = 'overview' | 'map'
 
 export default function RepoPage() {
   const router = useRouter()
-  const [session] = useState<AnalysisSession | null>(loadSession)
+  const [session, setSession] = useState<AnalysisSession | null>(null)
   const [selectedFile, setSelectedFile] = useState<string | null>(null)
   const [mainTab, setMainTab] = useState<MainTab>('overview')
 
   useEffect(() => {
-    if (!session) router.push('/')
-  }, [session, router])
+    const raw = sessionStorage.getItem('learnloop_session')
+    if (!raw) { router.push('/'); return }
+    try { startTransition(() => setSession(JSON.parse(raw) as AnalysisSession)) } catch { router.push('/') }
+  }, [router])
 
   if (!session) {
     return (
@@ -74,7 +74,7 @@ export default function RepoPage() {
 
       {/* Dependency Map — full screen tab */}
       {mainTab === 'map' && (
-        <div className="flex-1" style={{ height: 'calc(100vh - 57px)' }}>
+        <div style={{ width: '100%', height: 'calc(100vh - 57px)', position: 'relative' }}>
           <DependencyGraph
             files={graph.files}
             edges={graph.edges}

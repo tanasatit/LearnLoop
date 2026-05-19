@@ -1,28 +1,17 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, startTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { StudyFileList } from '@/components/StudyFileList'
 import { FileExplanationCard } from '@/components/FileExplanationCard'
 import type { AnalysisSession, FileExplanation, FileProgressRecord } from '@/types'
 
-function loadSession(): AnalysisSession | null {
-  if (typeof window === 'undefined') return null
-  const raw = sessionStorage.getItem('learnloop_session')
-  if (!raw) return null
-  try { return JSON.parse(raw) as AnalysisSession } catch { return null }
-}
-
-function loadRepoId(): string | null {
-  if (typeof window === 'undefined') return null
-  return sessionStorage.getItem('learnloop_repoId')
-}
 
 export default function StudyPage() {
   const router = useRouter()
-  const [session] = useState<AnalysisSession | null>(loadSession)
-  const [repoId] = useState<string | null>(loadRepoId)
+  const [session, setSession] = useState<AnalysisSession | null>(null)
+  const [repoId, setRepoId] = useState<string | null>(null)
 
   const [selectedPath, setSelectedPath] = useState<string | null>(null)
   const [viewedPaths, setViewedPaths] = useState<Set<string>>(new Set())
@@ -30,8 +19,18 @@ export default function StudyPage() {
   const [explainError, setExplainError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!session) { router.push('/'); return }
-    if (!repoId) return
+    const raw = sessionStorage.getItem('learnloop_session')
+    if (!raw) { router.push('/'); return }
+    try {
+      startTransition(() => {
+        setSession(JSON.parse(raw) as AnalysisSession)
+        setRepoId(sessionStorage.getItem('learnloop_repoId'))
+      })
+    } catch { router.push('/') }
+  }, [router])
+
+  useEffect(() => {
+    if (!session || !repoId) return
     fetch(`/api/progress?repoId=${repoId}`)
       .then((r) => r.json())
       .then((data: Record<string, FileProgressRecord>) => {
