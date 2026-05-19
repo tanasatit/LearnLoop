@@ -38,3 +38,19 @@ export interface AnalysisSession {
   graph: RepoGraph
   architecture: ArchitectureResult
 }
+
+export interface ConnectionExplanation {
+  filePath: string
+  direction: 'imports' | 'imported-by'
+  reason: string
+}
+
+export interface FileExplanation {
+  filePath: string
+  isAI: boolean
+  summary: string
+  role: string
+  concepts: string[]
+  connections: ConnectionExplanation[]
+  tricky?: string
+}
