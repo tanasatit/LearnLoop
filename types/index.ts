@@ -54,3 +54,8 @@ export interface FileExplanation {
   connections: ConnectionExplanation[]
   tricky?: string
 }
+
+export interface FileProgressRecord {
+  viewedAt: string | null
+  badgeStatus: string
+}

@@ -8,7 +8,7 @@ import { RepoPicker } from '@/components/RepoPicker'
 import { FolderUpload } from '@/components/FolderUpload'
 import { parseFolder } from '@/lib/folder-parser'
 import { fetchRepo } from '@/lib/github'
-import type { GithubRepo, RepoGraph } from '@/types'
+import type { AnalysisSession, GithubRepo, RepoGraph } from '@/types'
 
 const STEPS = ['Fetching files…', 'Analyzing architecture…', 'Almost done…']
 
@@ -32,8 +32,9 @@ export default function HomePage() {
       body: JSON.stringify({ graph }),
     })
     if (!res.ok) throw new Error('Analysis API failed')
-    const data = await res.json()
+    const data = await res.json() as AnalysisSession & { repoId?: string }
     sessionStorage.setItem('learnloop_session', JSON.stringify(data))
+    if (data.repoId) sessionStorage.setItem('learnloop_repoId', data.repoId)
     setStep(2)
     router.push('/repo')
   }

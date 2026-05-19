@@ -5,8 +5,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { StudyFileList } from '@/components/StudyFileList'
 import { FileExplanationCard } from '@/components/FileExplanationCard'
-import { getCachedExplanation, setCachedExplanation } from '@/lib/explanation-cache'
-import type { AnalysisSession, FileExplanation } from '@/types'
+import type { AnalysisSession, FileExplanation, FileProgressRecord } from '@/types'
 
 function loadSession(): AnalysisSession | null {
   if (typeof window === 'undefined') return null
@@ -15,64 +14,61 @@ function loadSession(): AnalysisSession | null {
   try { return JSON.parse(raw) as AnalysisSession } catch { return null }
 }
 
-function loadViewedPaths(repoKey: string): Set<string> {
-  if (typeof window === 'undefined') return new Set()
-  try {
-    const raw = localStorage.getItem(`learnloop_viewed_${repoKey}`)
-    if (!raw) return new Set()
-    return new Set(JSON.parse(raw) as string[])
-  } catch { return new Set() }
-}
-
-function saveViewedPaths(repoKey: string, paths: Set<string>) {
-  if (typeof window === 'undefined') return
-  try { localStorage.setItem(`learnloop_viewed_${repoKey}`, JSON.stringify([...paths])) } catch { /* quota */ }
+function loadRepoId(): string | null {
+  if (typeof window === 'undefined') return null
+  return sessionStorage.getItem('learnloop_repoId')
 }
 
 export default function StudyPage() {
   const router = useRouter()
   const [session] = useState<AnalysisSession | null>(loadSession)
-  const repoKey = session ? `${session.graph.repoOwner}_${session.graph.repoName}` : ''
+  const [repoId] = useState<string | null>(loadRepoId)
 
   const [selectedPath, setSelectedPath] = useState<string | null>(null)
-  // Lazy-init viewedPaths from localStorage — persists across sessions
-  const [viewedPaths, setViewedPaths] = useState<Set<string>>(() => loadViewedPaths(repoKey))
+  const [viewedPaths, setViewedPaths] = useState<Set<string>>(new Set())
   const [explanation, setExplanation] = useState<FileExplanation | null>(null)
   const [explainError, setExplainError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!session) router.push('/')
-  }, [session, router])
+    if (!session) { router.push('/'); return }
+    if (!repoId) return
+    fetch(`/api/progress?repoId=${repoId}`)
+      .then((r) => r.json())
+      .then((data: Record<string, FileProgressRecord>) => {
+        const viewed = Object.entries(data)
+          .filter(([, v]) => v.viewedAt !== null)
+          .map(([k]) => k)
+        setViewedPaths(new Set(viewed))
+      })
+      .catch(() => { /* non-fatal — progress just starts empty */ })
+  }, [session, repoId, router])
 
   function handleSelectFile(path: string) {
     if (!session) return
     setSelectedPath(path)
     setExplainError(null)
 
-    // Persist viewed state immediately
-    setViewedPaths((prev) => {
-      const next = new Set(prev).add(path)
-      saveViewedPaths(repoKey, next)
-      return next
-    })
+    setViewedPaths((prev) => new Set(prev).add(path))
+
+    if (repoId) {
+      fetch('/api/progress', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ repoId, filePath: path }),
+      }).catch(() => { /* non-fatal */ })
+    }
 
     const file = session.graph.files.find((f) => f.path === path)
     if (!file) return
-
-    const cached = getCachedExplanation(repoKey, path, file.content ?? '')
-    if (cached) { setExplanation(cached); return }
 
     setExplanation(null)
     fetch('/api/explain', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ file, graph: session.graph, architecture: session.architecture }),
+      body: JSON.stringify({ file, graph: session.graph, architecture: session.architecture, repoId }),
     })
       .then((r) => r.json())
-      .then((data: FileExplanation) => {
-        setExplanation(data)
-        setCachedExplanation(repoKey, path, file.content ?? '', data)
-      })
+      .then((data: FileExplanation) => setExplanation(data))
       .catch(() => setExplainError('Failed to load explanation. Try again.'))
   }
 

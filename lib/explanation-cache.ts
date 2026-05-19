@@ -1,3 +1,4 @@
+// @deprecated — replaced by lib/db/explanations.ts (Supabase DB cache). No longer called.
 import type { FileExplanation } from '@/types'
 
 function makeKey(repoKey: string, filePath: string) {
