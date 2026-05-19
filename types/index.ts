@@ -1,0 +1,40 @@
+export interface RepoFile {
+  path: string
+  name: string
+  content?: string
+  language: string
+}
+
+export interface DependencyEdge {
+  from: string
+  to: string
+}
+
+export interface RepoGraph {
+  files: RepoFile[]
+  edges: DependencyEdge[]
+  repoName: string
+  repoOwner: string
+}
+
+export interface ArchitectureResult {
+  pattern: string
+  summary: string
+  layers: string[]
+  hotspots: { file: string; reason: string }[]
+}
+
+export interface GithubRepo {
+  id: number
+  name: string
+  fullName: string
+  private: boolean
+  description?: string
+  language?: string
+  updatedAt: string
+}
+
+export interface AnalysisSession {
+  graph: RepoGraph
+  architecture: ArchitectureResult
+}
