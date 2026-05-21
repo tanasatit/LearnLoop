@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { StudyFileList } from '@/components/StudyFileList'
 import { FileExplanationCard } from '@/components/FileExplanationCard'
-import type { AnalysisSession, FileExplanation, FileProgressRecord } from '@/types'
+import { QuizCard } from '@/components/QuizCard'
+import type { AnalysisSession, FileExplanation, FileProgressRecord, QuizQuestion } from '@/types'
 
 
 export default function StudyPage() {
@@ -14,9 +15,16 @@ export default function StudyPage() {
   const [repoId, setRepoId] = useState<string | null>(null)
 
   const [selectedPath, setSelectedPath] = useState<string | null>(null)
-  const [viewedPaths, setViewedPaths] = useState<Set<string>>(new Set())
+  const [badgeStatuses, setBadgeStatuses] = useState<Record<string, string>>({})
   const [explanation, setExplanation] = useState<FileExplanation | null>(null)
   const [explainError, setExplainError] = useState<string | null>(null)
+
+  const [quizMode, setQuizMode] = useState(false)
+  const [quizQuestions, setQuizQuestions] = useState<QuizQuestion[] | null>(null)
+  const [quizLoading, setQuizLoading] = useState(false)
+  const [quizSubmitting, setQuizSubmitting] = useState(false)
+  const [quizResult, setQuizResult] = useState<{ score: number; passed: boolean } | null>(null)
+  const [lastScore, setLastScore] = useState<number | null>(null)
 
   useEffect(() => {
     const raw = sessionStorage.getItem('learnloop_session')
@@ -34,20 +42,27 @@ export default function StudyPage() {
     fetch(`/api/progress?repoId=${repoId}`)
       .then((r) => r.json())
       .then((data: Record<string, FileProgressRecord>) => {
-        const viewed = Object.entries(data)
-          .filter(([, v]) => v.viewedAt !== null)
-          .map(([k]) => k)
-        setViewedPaths(new Set(viewed))
+        const badges: Record<string, string> = {}
+        for (const [k, v] of Object.entries(data)) {
+          if (v.badgeStatus) badges[k] = v.badgeStatus
+          else if (v.viewedAt !== null) badges[k] = 'in_progress'
+        }
+        setBadgeStatuses(badges)
       })
       .catch(() => { /* non-fatal — progress just starts empty */ })
-  }, [session, repoId, router])
+  }, [session, repoId])
 
   function handleSelectFile(path: string) {
     if (!session) return
     setSelectedPath(path)
     setExplainError(null)
+    setQuizMode(false)
+    setQuizResult(null)
 
-    setViewedPaths((prev) => new Set(prev).add(path))
+    setBadgeStatuses((prev) => {
+      if (prev[path] === 'learned') return prev
+      return { ...prev, [path]: prev[path] ?? 'in_progress' }
+    })
 
     if (repoId) {
       fetch('/api/progress', {
@@ -69,6 +84,41 @@ export default function StudyPage() {
       .then((r) => r.json())
       .then((data: FileExplanation) => setExplanation(data))
       .catch(() => setExplainError('Failed to load explanation. Try again.'))
+  }
+
+  function handleTakeQuiz() {
+    if (!repoId || !selectedPath) return
+    setQuizLoading(true)
+    setQuizResult(null)
+    fetch(`/api/quiz?repoId=${repoId}&filePath=${encodeURIComponent(selectedPath)}`)
+      .then((r) => r.json())
+      .then((d: { questions: QuizQuestion[]; lastScore: number | null }) => {
+        setQuizQuestions(d.questions)
+        setLastScore(d.lastScore)
+        setQuizMode(true)
+      })
+      .catch(() => {})
+      .finally(() => setQuizLoading(false))
+  }
+
+  function handleSubmitQuiz(answers: (number | string | null)[]) {
+    if (!repoId || !selectedPath || !quizQuestions) return
+    setQuizSubmitting(true)
+    fetch('/api/quiz/submit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ repoId, filePath: selectedPath, questions: quizQuestions, answers }),
+    })
+      .then((r) => r.json())
+      .then((d: { score: number; passed: boolean }) => {
+        setQuizResult(d)
+        setBadgeStatuses((prev) => ({
+          ...prev,
+          [selectedPath]: d.passed ? 'learned' : 'in_progress',
+        }))
+      })
+      .catch(() => {})
+      .finally(() => setQuizSubmitting(false))
   }
 
   if (!session) {
@@ -96,7 +146,7 @@ export default function StudyPage() {
           <StudyFileList
             files={session.graph.files}
             selectedPath={selectedPath}
-            viewedPaths={viewedPaths}
+            badgeStatuses={badgeStatuses}
             onSelect={handleSelectFile}
           />
         </aside>
@@ -112,18 +162,42 @@ export default function StudyPage() {
                 ) : (
                   <FileExplanationCard explanation={explanation} onNavigate={handleSelectFile} />
                 )}
+                {explanation && !quizMode && (
+                  <div className="flex items-center gap-3 pt-4 mt-4 border-t border-gray-100">
+                    <button
+                      onClick={handleTakeQuiz}
+                      disabled={quizLoading}
+                      className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-40 transition-colors"
+                    >
+                      {quizLoading ? 'Loading...' : 'Take Quiz →'}
+                    </button>
+                    {lastScore !== null && (
+                      <span className="text-xs text-gray-500">Last score: {lastScore}%</span>
+                    )}
+                  </div>
+                )}
               </div>
 
-              {/* Code block */}
-              <div className="rounded-xl border border-gray-200 bg-white shadow-sm overflow-hidden">
-                <div className="flex items-center justify-between px-4 py-2.5 border-b border-gray-100 bg-gray-50">
-                  <span className="text-xs font-mono text-gray-700 font-medium">{selectedPath}</span>
-                  <span className="text-xs text-gray-400">{selectedFile.language}</span>
+              {/* Quiz or code block */}
+              {quizMode && quizQuestions ? (
+                <QuizCard
+                  questions={quizQuestions}
+                  onSubmit={handleSubmitQuiz}
+                  submitting={quizSubmitting}
+                  result={quizResult}
+                  onClose={() => { setQuizMode(false); setQuizResult(null) }}
+                />
+              ) : (
+                <div className="rounded-xl border border-gray-200 bg-white shadow-sm overflow-hidden">
+                  <div className="flex items-center justify-between px-4 py-2.5 border-b border-gray-100 bg-gray-50">
+                    <span className="text-xs font-mono text-gray-700 font-medium">{selectedPath}</span>
+                    <span className="text-xs text-gray-400">{selectedFile.language}</span>
+                  </div>
+                  <pre className="text-xs text-gray-800 p-4 overflow-x-auto max-h-[60vh] leading-relaxed">
+                    <code>{selectedFile.content ?? 'No content available'}</code>
+                  </pre>
                 </div>
-                <pre className="text-xs text-gray-800 p-4 overflow-x-auto max-h-[60vh] leading-relaxed">
-                  <code>{selectedFile.content ?? 'No content available'}</code>
-                </pre>
-              </div>
+              )}
             </>
           ) : (
             <div className="flex items-center justify-center h-full">

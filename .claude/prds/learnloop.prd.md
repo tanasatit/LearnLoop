@@ -110,7 +110,7 @@ quiz_attempts (
 | 1 | Repo ingestion + architecture overview | Upload a folder or GitHub URL and see file tree, detected architecture pattern, and cross-file dependency map | complete | .claude/plans/learnloop.plan.md |
 | 2 | Per-file study mode | Click any file -> see explanation (static for basics, AI for complex) + which other files it connects to and why | complete | .claude/plans/learnloop-m2.plan.md |
 | 3 | Supabase database layer | All progress, explanations, quiz results, and repo metadata persist in Supabase; localStorage removed from critical paths | in-progress | .claude/plans/learnloop-m3.plan.md |
-| 4 | Badge + quiz system | Pass a quiz per file -> earn a badge; badge state and quiz history persist in DB | pending | — |
+| 4 | Badge + quiz system | Pass a quiz per file -> earn a badge; badge state and quiz history persist in DB | in-progress | .claude/plans/learnloop-m4.plan.md |
 | 5 | Spaced repetition review queue | App surfaces files due for re-review based on SM-2 scheduling stored in DB | pending | — |
 | 6 | Error hotspot view | Architecture-level view showing which files/layers are highest risk for bugs | pending | — |
 

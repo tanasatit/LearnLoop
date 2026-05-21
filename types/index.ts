@@ -59,3 +59,23 @@ export interface FileProgressRecord {
   viewedAt: string | null
   badgeStatus: string
 }
+
+export type QuestionType = 'multiple_choice' | 'free_text'
+
+export interface QuizQuestion {
+  id: string
+  type: QuestionType
+  question: string
+  options?: string[]    // multiple_choice only, exactly 3 items
+  correctIndex?: number // 0-based index into options
+  sampleAnswer?: string // free_text — shown after user writes answer
+}
+
+export interface QuizAttempt {
+  repoId: string
+  filePath: string
+  questions: QuizQuestion[]
+  answers: (number | string | null)[]
+  score: number
+  attemptedAt: string
+}

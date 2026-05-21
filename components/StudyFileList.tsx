@@ -41,12 +41,17 @@ function buildTree(files: RepoFile[]): TreeNode[] {
   return root.children
 }
 
-function TreeNode({ node, depth = 0, selected, viewedPaths, onSelect }: {
-  node: TreeNode; depth?: number; selected: string | null; viewedPaths: Set<string>; onSelect: (p: string) => void
+function BadgeIcon({ status }: { status: string }) {
+  if (status === 'learned') return <span className="text-green-500 text-xs font-bold shrink-0">✓</span>
+  if (status === 'in_progress') return <span className="h-2 w-2 rounded-full shrink-0 bg-yellow-400" />
+  return <span className="h-2 w-2 rounded-full shrink-0 bg-gray-300" />
+}
+
+function TreeNode({ node, depth = 0, selected, badgeStatuses, onSelect }: {
+  node: TreeNode; depth?: number; selected: string | null; badgeStatuses: Record<string, string>; onSelect: (p: string) => void
 }) {
   const [open, setOpen] = useState(depth < 2)
   const isSelected = node.path === selected
-  const isViewed = viewedPaths.has(node.path)
   const langColor = node.file ? (LANG_COLORS[node.file.language] ?? 'bg-gray-100 text-gray-600') : ''
 
   if (node.type === 'dir') {
@@ -62,11 +67,13 @@ function TreeNode({ node, depth = 0, selected, viewedPaths, onSelect }: {
           <span className="font-medium truncate">{node.name}</span>
         </button>
         {open && node.children.map((child) => (
-          <TreeNode key={child.path} node={child} depth={depth + 1} selected={selected} viewedPaths={viewedPaths} onSelect={onSelect} />
+          <TreeNode key={child.path} node={child} depth={depth + 1} selected={selected} badgeStatuses={badgeStatuses} onSelect={onSelect} />
         ))}
       </div>
     )
   }
+
+  const badge = badgeStatuses[node.path] ?? 'not_started'
 
   return (
     <button
@@ -74,7 +81,7 @@ function TreeNode({ node, depth = 0, selected, viewedPaths, onSelect }: {
       className={`flex w-full items-center gap-2 rounded px-2 py-1 text-left text-sm hover:bg-gray-100 ${isSelected ? 'bg-blue-50 text-blue-700' : 'text-gray-700'}`}
       style={{ paddingLeft: `${depth * 12 + 8}px` }}
     >
-      <span className={`h-2 w-2 rounded-full shrink-0 ${isViewed ? 'bg-blue-400' : 'bg-gray-300'}`} />
+      <BadgeIcon status={badge} />
       <span className="truncate flex-1">{node.name}</span>
       {node.file && (
         <span className={`text-xs px-1.5 py-0.5 rounded shrink-0 ${langColor}`}>
@@ -88,30 +95,30 @@ function TreeNode({ node, depth = 0, selected, viewedPaths, onSelect }: {
 interface StudyFileListProps {
   files: RepoFile[]
   selectedPath: string | null
-  viewedPaths: Set<string>
+  badgeStatuses: Record<string, string>
   onSelect: (path: string) => void
 }
 
-export function StudyFileList({ files, selectedPath, viewedPaths, onSelect }: StudyFileListProps) {
+export function StudyFileList({ files, selectedPath, badgeStatuses, onSelect }: StudyFileListProps) {
   const tree = buildTree(files)
-  const viewedCount = files.filter((f) => viewedPaths.has(f.path)).length
+  const learnedCount = files.filter((f) => badgeStatuses[f.path] === 'learned').length
 
   return (
     <div className="flex flex-col h-full">
       <div className="px-3 py-2 border-b border-gray-100 shrink-0">
         <p className="text-xs text-gray-500">
-          <span className="font-semibold text-gray-800">{viewedCount}</span> / {files.length} files studied
+          <span className="font-semibold text-gray-800">{learnedCount}</span> / {files.length} files learned
         </p>
         <div className="mt-1.5 h-1.5 rounded-full bg-gray-200 overflow-hidden">
           <div
-            className="h-full bg-blue-500 rounded-full transition-all"
-            style={{ width: files.length ? `${(viewedCount / files.length) * 100}%` : '0%' }}
+            className="h-full bg-green-500 rounded-full transition-all"
+            style={{ width: files.length ? `${(learnedCount / files.length) * 100}%` : '0%' }}
           />
         </div>
       </div>
       <div className="flex-1 overflow-y-auto p-2">
         {tree.map((node) => (
-          <TreeNode key={node.path} node={node} selected={selectedPath} viewedPaths={viewedPaths} onSelect={onSelect} />
+          <TreeNode key={node.path} node={node} selected={selectedPath} badgeStatuses={badgeStatuses} onSelect={onSelect} />
         ))}
       </div>
     </div>
